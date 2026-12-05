@@ -1,33 +1,24 @@
 const { SlashCommandBuilder } = require('@discordjs/builders');
 const { sqlInjectionCheck } = require('../../utils');
-const fetch = (...args) => import('node-fetch').then(({default: fetch}) => fetch(...args));
+const fetch = (...args) =>
+    import('node-fetch').then(({ default: fetch }) => fetch(...args));
 
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('import_characters_csv')
         .setDescription('CSV Loads Characters')
-    
+
         .addAttachmentOption(option => option
             .setName("csv_file")
-            .setDescription("File Created From /export_characters_csv [ OWNER ]")
+            .setDescription("File Created From /export_characters_csv [ ADMIN ]")
             .setRequired(true))
 
         .addBooleanOption(option => option
             .setName("public")
             .setDescription("Show This Command To Everyone?")
-            .setRequired(false))
-    ,
-    async execute(guildService, interaction) {
-        /*
-        ----------
-        VALIDATION
-        ----------
-        */
-        if (interaction.user.id != interaction.guild.ownerId) {
-            await interaction.editReply("Sorry, but you are not the owner of the server, and can not use this command.")
-            return;
-        }
+            .setRequired(false)),
 
+    async execute(guildService, interaction) {
         /*
         --------------
         INITIALIZATION
@@ -42,7 +33,9 @@ module.exports = {
             .split("\n")
             .filter(row => row.trim() !== "");
 
-        const csvHeaders = csvRows[0].split(",").map(header => header.trim());
+        const csvHeaders = csvRows[0]
+            .split(",")
+            .map(header => header.trim());
 
         /*
         --------------
@@ -63,7 +56,9 @@ module.exports = {
                     sqlInjectionCheck(header) ||
                     sqlInjectionCheck(value)
                 ) {
-                    await interaction.editReply(`Malicious Data Found : ${header} - ${value}\nEnding Process`);
+                    await interaction.editReply(
+                        `Malicious Data Found : ${header} - ${value}\nEnding Process`
+                    );
                     return;
                 }
 
@@ -85,11 +80,17 @@ module.exports = {
                 "xp": Number(csvData["xp"] || 0)
             };
 
-            if (!character.character_id || !character.player_id || !character.character_index) {
+            if (
+                !character.character_id ||
+                !character.player_id ||
+                !character.character_index
+            ) {
                 continue;
             }
 
-            let existingCharacter = await guildService.getCharacter(`${character["character_id"]}`);
+            const existingCharacter = await guildService.getCharacter(
+                character.character_id
+            );
 
             if (!existingCharacter) {
                 await guildService.insertCharacter(character);
@@ -101,6 +102,8 @@ module.exports = {
             importedCount++;
         }
 
-        await interaction.editReply(`success - imported ${importedCount} characters`);
-    },
+        await interaction.editReply(
+            `success - imported ${importedCount} characters`
+        );
+    }
 };
